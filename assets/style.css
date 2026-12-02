@@ -21,7 +21,7 @@
 [class*="st-key-area_"] { border-top: 1px solid #2F5A60; padding: 1.5rem 0; }
 .wordmark::before { content: ""; width: 30px; height: 22px; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 30 22'%3E%3Cpath d='M1 3H29' stroke='%23A7C7B7' stroke-dasharray='3 3'/%3E%3Cpath d='M1 20C13 20 13 4 29 4' fill='none' stroke='%234D8877' stroke-width='2.5'/%3E%3C/svg%3E") no-repeat center / contain; }
 .modebar-container { display: none !important; }
-@media (min-width: 640px) and (max-width: 1300px) { .wordmark { position: static; height: auto; } }
+@media (min-width: 640px) { .wordmark { position: static; height: auto; } }
 @media (max-width: 768px) { .stApp .st-key-presets { flex-direction: row !important; flex-wrap: wrap !important; gap: .5rem; } .stApp .st-key-presets [data-testid="stElementContainer"] { width: auto !important; } .stApp .st-key-presets [data-testid="stHorizontalBlock"] { flex-direction: row; flex-wrap: wrap; } }
 .st-key-pop_fig_n { margin-top: -.5rem; }
 .stApp [data-testid="stAlertContainer"]:has([data-testid="stAlertContentInfo"]) { background: #163A41; border-left: 3px solid #4D8877; border-radius: 4px; }
