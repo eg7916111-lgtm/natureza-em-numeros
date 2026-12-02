@@ -2,7 +2,8 @@ import importlib
 import streamlit as st
 from views.areas import SIMULATIONS
 
-MENU = ("inicio", "historias", "video", "sobre")
+MENU = ("inicio", "historias", "laboratorio", "video", "sobre")
+URLS = {"laboratorio": "experimentos"}
 # Cada história: o começo do nome da parte guardada e as respostas da pessoa.
 STORIES = {
     "girassol": ("fib", ("fib_resposta",)),
@@ -11,13 +12,13 @@ STORIES = {
     "poca": ("poc", ("poc_padrao", "poc_palpite", "poc_cristal")),
 }
 PAGES = {
-    "inicio": "Início", "historias": "Histórias", "girassol": "Fibonacci no girassol", "bacterias": "Bactérias", "bebida": "Bebida quente", "poca": "Poça de mar", "video": "Vídeo", "sobre": "Sobre", "laboratorio": "Laboratório", "e_se": "E se...?",
+    "inicio": "Início", "historias": "Histórias", "girassol": "Fibonacci no girassol", "bacterias": "Bactérias", "bebida": "Bebida quente", "poca": "Poça de mar", "laboratorio": "Experimentos", "video": "Vídeo", "sobre": "Sobre", "e_se": "E se...?",
     "metodologia": "Metodologia", "glossario": "Glossário", "referencias": "Referências",
 }
 
 def build():
     titles = {**PAGES, **{name: title for group in SIMULATIONS.values() for name, (title, _) in group.items()}}
-    return {name: st.Page(importlib.import_module(f"views.{name}").render, title=title, url_path=name.replace("_", "-"),
+    return {name: st.Page(importlib.import_module(f"views.{name}").render, title=title, url_path=URLS.get(name, name.replace("_", "-")),
                           default=name == "inicio",
                           visibility="visible" if name in MENU else "hidden") for name, title in titles.items()}
 

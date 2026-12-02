@@ -7,6 +7,7 @@ import pandas as pd
 import streamlit as st
 from components.layout import area_tag, footer, section
 from models.errors import ModelError
+from content.leigos import LEIGOS
 from references.catalog import REFERENCES
 from services.formatting import fmt
 from services.scenarios import LIMIT, ScenarioError, add_scenario, remove_scenario
@@ -175,12 +176,29 @@ def scenario_table(items, columns):
     return pd.DataFrame([{"Cenário": s.name, **{title: cell(get(s.result), digits)
                                                  for title, (get, digits) in columns.items()}} for s in items])
 
+def basics(prefix):
+    """Quadro "Antes de começar": o experimento explicado para quem nunca estudou o assunto."""
+    text = LEIGOS.get(prefix)
+    if not text:
+        return
+    with st.container(key="leigo"):
+        st.html('<p class="leigo-titulo">Antes de começar</p>')
+        blocks = list(text["blocos"].items())
+        for row in (blocks[:2], blocks[2:]):
+            for column, (title, body) in zip(st.columns(2, gap="large"), row):
+                with column:
+                    st.html(f'<p class="leigo-bloco">{title}</p>')
+                    st.markdown(body)
+        with st.expander("Palavras que aparecem aqui"):
+            st.markdown("\n".join(f"- **{word}:** {meaning}" for word, meaning in text["palavras"].items()))
+
 def render(sim):
     area_tag(sim.area)
     st.title(sim.title, anchor=False)
     st.markdown(sim.lead)
     if sim.notice:
         st.info(sim.notice)
+    basics(sim.prefix)
     if _key(sim, "started") not in st.session_state:
         st.session_state[_key(sim, "started")] = True
         safe(lambda: _run(sim, sim.params(**{f.key: f.default for f in sim.fields})))

@@ -3,7 +3,7 @@ from components.layout import footer
 from content.about import SECTIONS
 from views.registry import PAGES
 
-AVALIADORES = ("laboratorio", "e_se", "metodologia", "glossario", "referencias")
+AVALIADORES = ("e_se", "metodologia", "glossario", "referencias")
 
 def render():
     st.title("Sobre o projeto", anchor=False)
@@ -12,7 +12,7 @@ def render():
                 "É um trabalho escolar.")
     st.markdown("Os desenhos das histórias e as imagens do vídeo não são fotos nem filmagens: foram feitos por contas matemáticas.")
     with st.expander("Para professores e avaliadores"):
-        st.markdown("A parte completa do trabalho: simulações, método, validação dos cálculos e fontes.")
+        st.markdown("A parte completa do trabalho: método, validação dos cálculos e fontes. Os experimentos ficam na aba **Experimentos**.")
         for name, text in SECTIONS.items():
             st.markdown(f"**{name}**")
             st.markdown(text)
