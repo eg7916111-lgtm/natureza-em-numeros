@@ -1,0 +1,50 @@
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#0E2A30;color:#F3E9D2;font:500 18px/1.4 Inter,"Segoe UI",sans-serif}
+#box{height:460px;border-radius:14px;overflow:hidden}
+canvas{width:100%;height:100%;display:block}
+#bar{display:flex;gap:12px;align-items:center;justify-content:space-between;padding:14px 2px;min-height:100px}
+#count{font-size:26px;font-weight:700;line-height:1.2}#sub{display:block;font-size:17px;font-weight:500}
+button{flex:none;font:600 17px Inter,"Segoe UI",sans-serif;color:#0E2A30;background:#F0C987;border:0;border-radius:10px;padding:12px 20px;min-height:46px;cursor:pointer}
+button:focus-visible{outline:3px solid #F3E9D2;outline-offset:2px}
+</style>
+<div id="box"><canvas id="c" role="img" aria-label="Desenho de bactérias vistas de perto, se dividindo"></canvas></div>
+<div id="bar"><span><span id="count"></span><span id="sub"></span></span><button id="again" type="button">Ver de novo</button></div>
+<script>
+const D=/*DATA*/{},C=D.counts,G=C.length-1,c=document.getElementById('c'),g=c.getContext('2d');
+const calm=matchMedia('(prefers-reduced-motion: reduce)').matches;
+let seed=23;const rnd=()=>(seed=(seed*16807)%2147483647)/2147483647;
+// Cada geração guarda onde cada bactéria está e de qual bactéria ela veio.
+const gens=[[{x:0,y:0,a:.5,from:0,kid:false}]];
+function relax(L){for(let it=0;it<(L.length>200?160:60);it++){const m=new Map(),key=(x,y)=>x*4096+y;L.forEach((p,i)=>{const k=key(Math.floor(p.x/2),Math.floor(p.y/2));m.has(k)?m.get(k).push(i):m.set(k,[i])});
+ L.forEach((p,i)=>{const X=Math.floor(p.x/2),Y=Math.floor(p.y/2);for(let a=-1;a<2;a++)for(let b=-1;b<2;b++)for(const j of m.get(key(X+a,Y+b))||[])if(j>i){const q=L[j];let dx=q.x-p.x,dy=q.y-p.y,d=Math.hypot(dx,dy)||.01;if(d<1.75){const f=(1.75-d)/d*.28;p.x-=dx*f;p.y-=dy*f;q.x+=dx*f;q.y+=dy*f}}});
+ L.forEach(p=>{p.x*=.999;p.y*=.999})}}
+for(let k=1;k<=G;k++){const prev=gens[k-1],extra=C[k]-C[k-1],idx=prev.map((_,i)=>i);for(let i=idx.length-1;i>0;i--){const j=Math.floor(rnd()*(i+1));[idx[i],idx[j]]=[idx[j],idx[i]]}
+ const split=new Set(idx.slice(0,extra)),L=[];prev.forEach((p,i)=>{const cx=Math.cos(p.a),sy=Math.sin(p.a);if(split.has(i)){for(const f of[-1,1])L.push({x:p.x+f*.85*cx,y:p.y+f*.85*sy,a:p.a+(rnd()-.5)*1.3,from:i,kid:f})}else L.push({x:p.x,y:p.y,a:p.a+(rnd()-.5)*.2,from:i,kid:0})});relax(L);gens.push(L)}
+const reach=gens.map(L=>Math.max(3.2,...L.map(p=>Math.hypot(p.x,p.y)+1.6)));
+let W=0,H=0,dpr=1,bg,spr;
+function size(){const b=c.parentElement.getBoundingClientRect();if(!b.width)return;W=b.width;H=b.height;dpr=Math.min(devicePixelRatio||1,2);c.width=W*dpr;c.height=H*dpr;seed=5;
+ bg=document.createElement('canvas');bg.width=W*dpr;bg.height=H*dpr;const x=bg.getContext('2d');x.scale(dpr,dpr);let q=x.createRadialGradient(W/2,H/2,0,W/2,H/2,Math.max(W,H)*.6);q.addColorStop(0,'#2C6A66');q.addColorStop(.55,'#17484C');q.addColorStop(1,'#071D22');x.fillStyle=q;x.fillRect(0,0,W,H);
+ for(let i=0;i<130;i++){const X=rnd()*W,Y=rnd()*H,r=2+rnd()*rnd()*34;q=x.createRadialGradient(X,Y,0,X,Y,r);q.addColorStop(0,'rgba(170,230,205,.11)');q.addColorStop(.8,'rgba(150,215,195,.06)');q.addColorStop(1,'rgba(150,215,195,0)');x.fillStyle=q;x.beginPath();x.arc(X,Y,r,0,7);x.fill()}
+ spr=sprite()}
+function sprite(){const o=document.createElement('canvas');o.width=360;o.height=200;const x=o.getContext('2d');x.translate(180,100);
+ const body=()=>{x.beginPath();x.roundRect(-120,-52,240,104,52)};
+ x.shadowColor='rgba(2,20,18,.6)';x.shadowBlur=26;x.shadowOffsetY=12;let q=x.createLinearGradient(0,-52,0,52);q.addColorStop(0,'#E3F3B5');q.addColorStop(.35,'#A8CC6C');q.addColorStop(.75,'#5F8F45');q.addColorStop(1,'#34602F');x.fillStyle=q;body();x.fill();x.shadowColor='transparent';x.save();body();x.clip();
+ for(let i=0;i<330;i++){const X=-120+rnd()*240,Y=-52+rnd()*104;x.fillStyle=rnd()<.5?'rgba(30,70,25,.2)':'rgba(245,255,205,.18)';x.beginPath();x.arc(X,Y,1+rnd()*4,0,7);x.fill()}
+ for(const[X,Y,r]of[[-48,4,40],[-12,-4,44],[30,5,42],[58,0,28]]){q=x.createRadialGradient(X,Y,0,X,Y,r);q.addColorStop(0,'rgba(250,240,190,.42)');q.addColorStop(1,'rgba(250,240,190,0)');x.fillStyle=q;x.fillRect(-120,-52,240,104)}
+ q=x.createLinearGradient(0,-52,0,0);q.addColorStop(0,'rgba(255,255,235,.5)');q.addColorStop(1,'rgba(255,255,235,0)');x.fillStyle=q;x.beginPath();x.ellipse(-8,-32,98,15,0,0,7);x.fill();x.restore();
+ x.strokeStyle='rgba(225,245,185,.55)';x.lineWidth=4;body();x.stroke();return o}
+function cell(x,y,a,s,L){g.save();g.translate(x,y);g.rotate(a);g.drawImage(spr,-1.6*s*L,-.72*s,3.2*s*L,1.44*s);g.restore()}
+const ease=t=>t*t*(3-2*t);
+function draw(pos,t){const k=Math.min(G,Math.floor(pos)),f=k<G?pos-k:0,A=gens[k],lim=Math.min(W,H)*.47,m=ease(Math.max(0,(f-.35)/.65)),z=lim/(reach[k]+(k<G?(reach[k+1]-reach[k])*m:0));
+ g.setTransform(dpr,0,0,dpr,0,0);g.drawImage(bg,0,0,W,H);const wig=A.length<200&&!calm;
+ if(k==G||f<.35){const grow=k<G?f/.35:0;A.forEach((p,i)=>{let n=0;if(k<G&&grow>0)n=next(k,i);const w=wig?Math.sin(t*1.7+i)*.035:0;cell(W/2+p.x*z,H/2+p.y*z,p.a+w,z*.7,n>1?.85+.4*ease(grow):.85)})}
+ else for(const p of gens[k+1]){const o=A[p.from],sx=o.x+p.kid*.55*Math.cos(o.a),sy=o.y+p.kid*.55*Math.sin(o.a);cell(W/2+(sx+(p.x-sx)*m)*z,H/2+(sy+(p.y-sy)*m)*z,o.a+(p.a-o.a)*m,z*.7,p.kid?.62+.23*m:.85)}}
+const kids=gens.slice(1).map(L=>{const n=[];L.forEach(p=>n[p.from]=(n[p.from]||0)+1);return n}),next=(k,i)=>kids[k][i];
+const count=document.getElementById('count'),sub=document.getElementById('sub'),PER=D.slow?1.9:1.25;if(!D.bar)document.getElementById('bar').style.display='none';
+let t0=performance.now();const fmt=n=>String(n).replace(/\B(?=(\d{3})+$)/g,'.');
+function frame(now){if(!W||Math.abs(c.parentElement.clientWidth-W)>1)size();
+ if(W){const pos=calm?G:Math.max(0,Math.min(G,(now-t0)/1000/PER-.5));draw(pos,now/1000);const k=Math.floor(pos+.5);if(D.bar){const a=fmt(C[k])+(C[k]==1?' bactéria':' bactérias'),b=k==1?'depois de 1 divisão':D.time&&k?`depois de ${k} períodos de divisão`:k?`depois de ${k} divisões`:'no começo';if(count.textContent!=a)count.textContent=a;if(sub.textContent!=b)sub.textContent=b}}
+ requestAnimationFrame(frame)}
+document.getElementById('again').onclick=()=>{t0=performance.now()};requestAnimationFrame(frame);
+</script>

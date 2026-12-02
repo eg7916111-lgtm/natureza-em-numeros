@@ -1,0 +1,100 @@
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#0E2A30;color:#F3E9D2;font:500 18px/1.4 Inter,"Segoe UI",sans-serif}
+#box{height:460px;border-radius:14px;overflow:hidden}
+canvas{width:100%;height:100%;display:block}
+#bar{display:flex;gap:12px;align-items:center;justify-content:space-between;padding:14px 2px;min-height:100px}
+#count{font-size:24px;font-weight:700;line-height:1.2}#sub{display:block;font-size:17px;font-weight:500}
+button{flex:none;font:600 17px Inter,"Segoe UI",sans-serif;color:#0E2A30;background:#F0C987;border:0;border-radius:10px;padding:12px 20px;min-height:46px;cursor:pointer}
+button:focus-visible{outline:3px solid #F3E9D2;outline-offset:2px}
+</style>
+<div id="box"><canvas id="c" role="img" aria-label="Desenho de uma poça de água do mar entre pedras, secando ao sol, com os grãos de sal ficando mais juntos"></canvas></div>
+<div id="bar"><span><span id="count"></span><span id="sub"></span></span><button id="again" type="button">Ver de novo</button></div>
+<script>
+// D.end: ml de água no fim. D.rows: [ml que restam, gramas já depositadas], usado só quando há cristais medidos.
+const D=/*DATA*/{},R=D.rows||[],c=document.getElementById('c'),g=c.getContext('2d');
+const calm=matchMedia('(prefers-reduced-motion: reduce)').matches;
+let seed=31;const rnd=()=>(seed=(seed*16807)%2147483647)/2147483647;
+const scale=ml=>Math.cbrt(ml/1000),clamp=(v,a,b)=>v<a?a:v>b?b:v,mix=(a,b,t)=>a+(b-a)*t,smooth=(a,b,v)=>{v=clamp((v-a)/(b-a),0,1);return v*v*(3-2*v)};
+// Ruído suave, que dá o relevo e a cor da pedra.
+const T=new Float32Array(65536);for(let i=0;i<65536;i++)T[i]=rnd();
+function noise(x,y){const i=Math.floor(x),j=Math.floor(y);let u=x-i,v=y-j;u=u*u*(3-2*u);v=v*v*(3-2*v);const a=(j&255)<<8,b=((j+1)&255)<<8,p=i&255,q=(i+1)&255;return mix(mix(T[a+p],T[a+q],u),mix(T[b+p],T[b+q],u),v)}
+function fbm(x,y,n){let s=0,a=.5;for(let k=0;k<n;k++){s+=a*noise(x,y);const X=x*1.62-y*1.18+3.1;y=x*1.18+y*1.62+7.7;x=X;a*=.5}return s}
+// A poça: um funil raso e irregular. Encolhe sem mudar de formato, e o volume acompanha o cubo do tamanho.
+const WIDE=1.5,DEEP=.32,edge=a=>1+.07*Math.sin(2*a+.6)+.05*Math.sin(3*a+2)+.03*Math.sin(5*a+1)+.015*Math.sin(9*a);
+const ratio=(x,z)=>Math.hypot(x/WIDE,z)/edge(Math.atan2(z,x/WIDE)),level=s=>-DEEP*(1-s);
+const GX=1000,GZ=640,X0=-6,X1=6,Z0=-4,Z1=3.7,KX=(GX-1)/(X1-X0),KZ=(GZ-1)/(Z1-Z0),G=new Float32Array(GX*GZ),B=new Float32Array(GX*GZ);
+seed=77;const STONES=[];for(let k=0;k<900&&STONES.length<120;k++){const x=-5+rnd()*10,z=-2.2+rnd()*5.2,r=.02+.15*rnd()**3;if(ratio(x,z)>1.22+r)STONES.push([x,z,r,rnd()*3,.65+rnd()*.5])}
+function terrain(x,z){const r=ratio(x,z),f=fbm(x*.85+9,z*1.05+4,6),rid=1-Math.abs(2*fbm(x*1.9+31,z*2.2+11,5)-.97),crack=smooth(.05,0,Math.abs(fbm(x*1.1+60,z*1.3+20,4)-.47)),
+ rock=.03+.34*Math.max(0,f-.28)+.12*rid*rid-.05*crack+.05*noise(x*6,z*7)*noise(x*2,z*2);
+ const floor=-DEEP*(1-r)+(fbm(x*5+3,z*6+8,4)-.47)*.05*Math.min(1,r*2+.25);
+ let h=mix(floor,rock,smooth(.96,1.5,r));const out=smooth(-1.9,-3.1,z+.35*Math.sin(x*.9+1)+.2*Math.sin(x*2.3));return h-.6*out}
+let ready=false;
+function ground(){for(let j=0,k=0;j<GZ;j++)for(let i=0;i<GX;i++,k++)G[k]=terrain(X0+i/KX,Z0+j/KZ);
+ for(const[x,z,r,a,f]of STONES){const i0=Math.max(0,(x-r*1.6-X0)*KX|0),i1=Math.min(GX-1,(x+r*1.6-X0)*KX+1|0),j0=Math.max(0,(z-r*1.6-Z0)*KZ|0),j1=Math.min(GZ-1,(z+r*1.6-Z0)*KZ+1|0),b=high(x,z);for(let j=j0;j<=j1;j++)for(let i=i0;i<=i1;i++){const X=X0+i/KX-x,Z=Z0+j/KZ-z,u=(X*Math.cos(a)+Z*Math.sin(a))/(r*1.25),v=(Z*Math.cos(a)-X*Math.sin(a))/(r*.85),q=u*u+v*v+.35*(noise(X*9/r*.3+x*7,Z*9/r*.3)-.5);if(q<1){const k=j*GX+i;G[k]=Math.max(G[k],b-r*.12+r*.75*f*Math.sqrt(Math.max(0,1-q)))}}}
+ const M=14,tmp=new Float32Array(GX*GZ);for(let j=0;j<GZ;j++){let s=0;for(let i=-M;i<GX;i++){s+=G[j*GX+Math.min(GX-1,i+M)]-(i-M-1>=-M?G[j*GX+Math.max(0,i-M-1)]:0);if(i>=0)tmp[j*GX+i]=s/(2*M+1)}}
+ for(let i=0;i<GX;i++){let s=0;for(let j=-M;j<=M;j++)s+=tmp[clamp(j,0,GZ-1)*GX+i];for(let j=0;j<GZ;j++){B[j*GX+i]=s/(2*M+1);s+=tmp[Math.min(GZ-1,j+M+1)*GX+i]-tmp[Math.max(0,j-M)*GX+i]}}}
+function grid(A,x,z){x=clamp((x-X0)*KX,0,GX-1.01);z=clamp((z-Z0)*KZ,0,GZ-1.01);const i=x|0,j=z|0,u=x-i,v=z-j,k=j*GX+i;return (A[k]*(1-u)+A[k+1]*u)*(1-v)+(A[k+GX]*(1-u)+A[k+GX+1]*u)*v}
+const high=(x,z)=>grid(G,x,z),nl=(x,y,z)=>{const m=Math.hypot(x,y,z);return[x/m,y/m,z/m]};
+const SUN=nl(.66,.5,-.5),SEA=-.16,TONE=new Uint8ClampedArray(4097);for(let i=0;i<4097;i++){let v=i/512*.42;v=v*(2.51*v+.03)/(v*(2.43*v+.59)+.14);TONE[i]=255*Math.pow(clamp(v,0,1),1/2.2)}
+const tone=v=>TONE[v>=8?4096:v<=0?0:v*512|0];
+function sky(x,y,z){const h=Math.max(0,y),k=Math.pow(1-h,5),s=Math.max(0,x*SUN[0]+y*SUN[1]+z*SUN[2]),w=.35*s*s*s*s+.5*Math.pow(s,40),cl=smooth(.5,.8,fbm(x/(h+.12)*.8+5,z/(h+.12)*1.6,5))*.4*smooth(0,.12,h);return[mix(.1,1.15,k*k)+w+cl*.4,mix(.24,.66,k*k)+w*.62+cl*.26,mix(.46,.36,k*k)+w*.28+cl*.2]}
+let W=0,H=0,dpr=1,w=0,h=0,cam,fy,RGB,HT,PX,PZ,img,box,cv=document.createElement('canvas'),cx2=cv.getContext('2d'),row=0,job=0;
+function setup(){const b=c.parentElement.getBoundingClientRect();if(!b.width)return;W=b.width;H=b.height;dpr=Math.min(devicePixelRatio||1,2);c.width=W*dpr;c.height=H*dpr;const q=Math.min(1,1100/W)*(W<600?1.25:1);w=Math.round(W*q);h=Math.round(H*q);
+ const far=W<700?1.78*H/W:1.13;fy=.425;cam=W<700?{y:1.55*far,z:1.85*far,p:Math.atan(1.55/(1.85+.75))}:{y:1.14*far,z:2.1*far,p:Math.atan(1.14/(2.1+.82))};cam.s=Math.sin(cam.p);cam.c=Math.cos(cam.p);
+ RGB=new Float32Array(w*h*3);HT=new Float32Array(w*h).fill(9);PX=new Float32Array(w*h);PZ=new Float32Array(w*h);cv.width=w;cv.height=h;img=cx2.createImageData(w,h);row=0;box=[w,h,0,0];job++;ready=false}
+function ray(px,py){const u=(px+.5-w/2)/(h/2)*fy,v=-(py+.5-h/2)/(h/2)*fy;return nl(u,v*cam.c-cam.s,-cam.c-v*cam.s)}
+function project(x,y,z){const X=x,Y=y-cam.y,Z=z-cam.z,f=-Z*cam.c-Y*cam.s,v=Y*cam.c-Z*cam.s;return[W/2+X/f/fy*H/2,H/2-v/f/fy*H/2,H/2/f/fy]}
+function bake(j){for(let i=0;i<w;i++){const k=j*w+i,[dx,dy,dz]=ray(i,j);let r=0,gg=0,b=0;
+ let t=dy<0?Math.max(0,(.62-cam.y)/dy):99,hit=false,x,y,z,e=t;if(dy<0)for(let n=0;n<110;n++){x=dx*t;y=cam.y+dy*t;z=cam.z+dz*t;if(z<Z0+.1||y<-.75)break;const d=y-high(x,z);if(d<.0006*t){hit=true;break}t+=Math.max(.0025,d*.42)}
+ const ts=dy<0?(SEA-cam.y)/dy:1e9;
+ if(hit&&(t<ts||z>-1.4)){const ep=.012,H0=high(x,z);let nx=(high(x-ep,z)-high(x+ep,z))/(2*ep),nz=(high(x,z-ep)-high(x,z+ep))/(2*ep);const fi=Math.max(26,Math.min(70,150/t)),d0=fbm(x*fi,z*fi,3),da=.0011*fi;nx+=(d0-fbm(x*fi+.5,z*fi,3))*da*14;nz+=(d0-fbm(x*fi,z*fi+.5,3))*da*14;const[a,n,o]=nl(nx,1,nz);
+  let sh=1;for(let q=.02,m=0;m<16;m++){const d=H0+.006+SUN[1]*q-high(x+SUN[0]*q,z+SUN[2]*q);sh=Math.min(sh,.5+d*9/q*.16);if(sh<=0){sh=0;break}q*=1.32}sh=clamp(sh,0,1);
+  const ao=clamp(1+(H0-grid(B,x,z))*11,.22,1.3),l=Math.max(0,a*SUN[0]+n*SUN[1]+o*SUN[2])*sh,rr=ratio(x,z),f=fbm(x*2.3+40,z*2.7,5),sp=fbm(x*24,z*24,3),st=noise(x*70,z*70);
+  let A=[mix(.12,.36,f*f*1.7)*(.45+1.05*sp),mix(.09,.265,f*f*1.7)*(.45+1.05*sp),mix(.065,.175,f*f*1.7)*(.45+1.05*sp)];const gr=smooth(.45,.62,fbm(x*1.1+80,z*1.2+9,4))*.6;A[0]=mix(A[0],.19*(.5+sp),gr);A[1]=mix(A[1],.175*(.5+sp),gr);A[2]=mix(A[2],.155*(.5+sp),gr);if(st>.86){A=A.map(v=>v*1.35)}if(st<.1)A=A.map(v=>v*.6);
+  const al=smooth(1.12,.5,rr)*(.3+.4*f);A[0]=mix(A[0],.13*(.5+sp),al);A[1]=mix(A[1],.115*(.5+sp),al);A[2]=mix(A[2],.13*(.5+sp),al);
+  const sk=ao*(.55+.45*n);r=A[0]*(6.2*l+.6*sk+.12*ao);gg=A[1]*(4.5*l+.72*sk+.09*ao);b=A[2]*(2.8*l+.95*sk+.06*ao);const fog=1-Math.exp(-t*t*.0022);r=mix(r,.8,fog);gg=mix(gg,.7,fog);b=mix(b,.55,fog);HT[k]=rr<1.3?H0:9;PX[k]=x;PZ[k]=z;if(rr<1.2){if(i<box[0])box[0]=i;if(i>box[2])box[2]=i;if(j<box[1])box[1]=j;if(j>box[3])box[3]=j}}
+ else if(dy<-.002){x=dx*ts;z=cam.z+dz*ts;const a=1/(1+ts*.12),nx=(fbm(x*2.2,z*6,4)-.47)*1.3*a,nz=(fbm(x*2.2+50,z*6+9,4)-.47)*1.6*a,[p,q,o]=nl(nx,1,nz),dn=dx*p+dy*q+dz*o,rx=dx-2*dn*p,ry=Math.abs(dy-2*dn*q)+.02,rz=dz-2*dn*o,fr=.03+.9*Math.pow(1-clamp(-dn,0,1),5),s=sky(...nl(rx,ry,rz)),gl=Math.pow(Math.max(0,rx*SUN[0]+ry*SUN[1]+rz*SUN[2]),26)*1.5,foam=smooth(.46,.62,fbm(x*3,z*7,4))*smooth(-3.5,-2.3,z)*.5;r=mix(.015,s[0],fr)*.6+gl+foam;gg=mix(.12,s[1],fr)*.76+gl*.75+foam;b=mix(.13,s[2],fr)*.78+gl*.45+foam;const fog=1-Math.exp(-ts*.012);r=mix(r,1,fog*.5);gg=mix(gg,.62,fog*.5);b=mix(b,.38,fog*.5)}
+ else[r,gg,b]=sky(dx,dy,dz);
+ RGB[3*k]=r;RGB[3*k+1]=gg;RGB[3*k+2]=b;const o=4*k;img.data[o]=tone(r);img.data[o+1]=tone(gg);img.data[o+2]=tone(b);img.data[o+3]=255}}
+// Brilho da luz no fundo da poça (malha que se repete).
+const CN=256,CAU=new Float32Array(CN*CN);function caustic(){const P=[];seed=5;for(let i=0;i<9000&&P.length<110;i++){const p=[rnd()*CN,rnd()*CN];if(P.every(q=>{const X=Math.abs(p[0]-q[0]),Y=Math.abs(p[1]-q[1]);return Math.hypot(Math.min(X,CN-X),Math.min(Y,CN-Y))>14}))P.push(p)}for(let y=0;y<CN;y++)for(let x=0;x<CN;x++){let a=1e9,b=1e9;for(const[u,v]of P){let X=Math.abs(x-u),Y=Math.abs(y-v);if(X>CN/2)X=CN-X;if(Y>CN/2)Y=CN-Y;const d=X*X+Y*Y;if(d<a){b=a;a=d}else if(d<b)b=d}const e=Math.sqrt(b)-Math.sqrt(a);CAU[y*CN+x]=Math.exp(-e*.2)}}
+const cau=(x,z)=>CAU[((z|0)&255)*CN+((x|0)&255)];
+function water(s,t){const L=level(s),[x0,y0,x1,y1]=box,d=img.data,tq=t*9;for(let j=y0;j<=y1;j++){const Dy=ray(0,j);for(let i=x0;i<=x1;i++){const k=j*w+i,ht=HT[k];if(ht>8)continue;let r,gg,b;const dep=L-ht;
+  if(dep>0){const u=(i+.5-w/2)/(h/2)*fy,v=-(j+.5-h/2)/(h/2)*fy,m=1/Math.sqrt(u*u+v*v+1),dx=u*m,dy=(v*cam.c-cam.s)*m,dz=(-cam.c-v*cam.s)*m,tt=(L-cam.y)/dy,x=dx*tt,z=cam.z+dz*tt;
+   const e=smooth(0,.03,dep),n1=noise(x*9+t*.55,z*13+t*.4),n2=noise(x*23-t*.8,z*31+t*.6),nx=((n1-.5)*.05+(n2-.5)*.04)*e,n3=noise(x*8+40-t*.4,z*14+t*.5),nz=((n3-.5)*.07+(n2-.5)*.05)*e;
+   const q=clamp(i+(nx*dep*900|0),x0,x1),p=clamp(j-(nz*dep*500|0),y0,y1);let o=p*w+q;if(HT[o]>L)o=k;const D2=Math.max(0,L-HT[o]),pa=D2*2.6,ca=.78+.62*smooth(0,.05,D2)*Math.pow(Math.min(1,cau(PX[o]*120+tq+n1*14,PZ[o]*150+tq*.5)*1.25),3)*(1-.35*smooth(.1,.32,D2));
+   const Er=Math.exp(-pa*2.9),Eg=Math.exp(-pa*.85),Eb=Math.exp(-pa*.95);r=RGB[3*o]*ca*.8*Er+.012*(1-Er);gg=RGB[3*o+1]*ca*.84*Eg+.17*(1-Eg);b=RGB[3*o+2]*ca*.88*Eb+.2*(1-Eb);
+   const il=1/Math.sqrt(1+nx*nx+nz*nz),dn=(dx*nx+dy+dz*nz)*il,rx=dx-2*dn*nx*il,ry=dy-2*dn*il,rz=dz-2*dn*nz*il,fr=.02+.98*Math.pow(1-clamp(-dn,0,1),5),kk=Math.pow(1-clamp(ry,0,1),5),su=Math.max(0,rx*SUN[0]+ry*SUN[1]+rz*SUN[2]),gl=Math.pow(su,420)*9+Math.pow(su,30)*.16;
+   r=mix(r,mix(.12,1.1,kk)+.3*su*su,fr)+gl;gg=mix(gg,mix(.27,.72,kk)+.18*su*su,fr)+gl*.85;b=mix(b,mix(.5,.46,kk)+.14*su*su,fr)+gl*.6;
+   if(dep<.006){const a=dep/.006,da=.5;r=mix(RGB[3*k]*da,r,a);gg=mix(RGB[3*k+1]*da,gg,a);b=mix(RGB[3*k+2]*da,b,a)}}
+  else{const dm=mix(.46,1,smooth(0,.055,-dep));r=RGB[3*k]*dm;gg=RGB[3*k+1]*dm*1.0;b=RGB[3*k+2]*dm}
+  const o=4*k;d[o]=tone(r);d[o+1]=tone(gg);d[o+2]=tone(b)}}
+ cx2.putImageData(img,0,0,x0,y0,x1-x0+1,y1-y0+1)}
+// Grãos de sal bem espalhados pela água.
+seed=12;const GRAINS=Array.from({length:170},(_,i)=>[Math.sqrt((i+.5)/170)*.9+(rnd()-.5)*.05,i*2.39996+(rnd()-.5)*.35,rnd(),rnd()]);
+// Cada cristal aparece em uma etapa medida, perto da margem que a água tinha naquela hora.
+const CR=[];for(let i=1;i<R.length;i++){const n=Math.round((R[i][1]-R[i-1][1])*52),s=scale(R[i][0]),b=scale(R[i-1][0]);const P=Array.from({length:Math.max(3,n/7|0)},()=>[s*.72+(b*1.05-s*.72)*rnd(),rnd()*Math.PI*2]);for(let k=0;k<n;k++){const p=P[rnd()*P.length|0];CR.push({i,r:p[0]+(rnd()+rnd()-1)*.075,a:p[1]+(rnd()+rnd()-1)*.2/Math.max(.2,p[0]),z:.45+rnd()*rnd()*1.25,t:rnd()*1.57,d:rnd()})}}
+CR.forEach(p=>{const e=p.r*edge(p.a);p.x=Math.cos(p.a)*e*WIDE;p.w=Math.sin(p.a)*e});CR.sort((p,q)=>p.w-q.w);
+function crystal(p,al,L){const y=high(p.x,p.w)-.004,r=.0135*p.z*al,hh=r*1.5,cs=Math.cos(p.t),sn=Math.sin(p.t),v=[[-1,-1],[1,-1],[1,1],[-1,1]].map(([a,b])=>[p.x+(a*cs-b*sn)*r,p.w+(a*sn+b*cs)*r]),lo=v.map(q=>project(q[0],y,q[1])),up=v.map(q=>project(q[0],y+hh,q[1])),under=y+hh<L;
+ const path=P=>{g.beginPath();P.forEach(q=>g.lineTo(q[0],q[1]));g.closePath()};g.globalAlpha=al*(under?.8:1);
+ const S0=project(p.x-SUN[0]*hh,y,p.w-SUN[2]*hh*1.2),u=S0[2];g.fillStyle='rgba(14,10,7,.34)';g.beginPath();g.ellipse(S0[0],S0[1],r*1.7*u,r*.8*u,0,0,7);g.fill();
+ for(let i=0;i<4;i++){const j=(i+1)%4,ax=v[j][0]-v[i][0],az=v[j][1]-v[i][1],nx=az/(2*r),nz=-ax/(2*r);if(nx*(0-p.x)+nz*(cam.z-p.w)<=0)continue;const li=Math.max(0,nx*SUN[0]+nz*SUN[2]),c1=132+96*li,c2=134+80*li,c3=140+52*li;const q=g.createLinearGradient(0,up[i][1],0,lo[i][1]);q.addColorStop(0,`rgb(${c1+26|0},${c2+26|0},${c3+30|0})`);q.addColorStop(1,`rgb(${c1-38|0},${c2-40|0},${c3-38|0})`);g.fillStyle=q;path([lo[i],lo[j],up[j],up[i]]);g.fill()}
+ g.fillStyle=under?'#DDE9E4':p.d<.5?'#F4EDE0':'#DDD9D2';path(up);g.fill();if(p.z>.75&&!under){const m=up[0],n=up[1];g.strokeStyle='rgba(255,255,255,.95)';g.lineWidth=.8;path(up);g.stroke()}g.globalAlpha=1}
+const shown=CR.map(()=>0),DOT=document.createElement('canvas');DOT.width=DOT.height=48;{const x=DOT.getContext('2d'),q=x.createRadialGradient(24,24,0,24,24,24);q.addColorStop(0,'rgba(255,255,250,1)');q.addColorStop(.26,'rgba(255,254,244,.98)');q.addColorStop(.36,'rgba(240,250,245,.4)');q.addColorStop(1,'rgba(225,245,240,0)');x.fillStyle=q;x.fillRect(0,0,48,48)}
+function draw(ml,t,dt){const s=scale(ml),L=level(s);water(s,calm?0:t);g.setTransform(dpr,0,0,dpr,0,0);g.imageSmoothingQuality='high';g.drawImage(cv,0,0,W,H);
+ let rw=0;while(rw<R.length-1&&R[rw+1][0]>=ml-.001)rw++;const left=R.length?1-R[rw][1]/D.total:1,n=Math.round(GRAINS.length*left);
+ const grains=()=>{for(let i=0;i<n;i++){const[r,a,b,d]=GRAINS[i],m=calm?0:t,A=a+Math.sin(m*.25+b*6)*.07,e=r*(.97+.03*Math.sin(m*.6+d*6))*edge(A)*s,[X,Y,u]=project(Math.cos(A)*e*WIDE,L,Math.sin(A)*e),q=clamp(u*.017,3.2,6.5)*(.82+.36*b);g.drawImage(DOT,X-q,Y-q,2*q,2*q)}};
+ grains();CR.forEach((p,k)=>{shown[k]=p.i<=rw?Math.min(1,shown[k]+(calm?1:dt*(1.1+p.d))):0;if(shown[k])crystal(p,shown[k],L)});
+ if(!calm)for(let i=0;i<9;i++){const[,a,b,d]=GRAINS[i*7],u=(t*.1+b)%1,[X,Y0,q0]=project(Math.cos(a)*s*WIDE*.6,L+u*.6,Math.sin(a)*s*.5),X1=X+Math.sin(u*5+d*6)*14,r=q0*(.1+.22*u)*Math.max(.5,s),q=g.createRadialGradient(X1,Y0,0,X1,Y0,r);q.addColorStop(0,`rgba(255,246,228,${.1*Math.sin(Math.PI*u)})`);q.addColorStop(1,'rgba(255,246,228,0)');g.fillStyle=q;g.fillRect(X1-r,Y0-r,2*r,2*r)}
+ return rw}
+const count=document.getElementById('count'),sub=document.getElementById('sub'),DUR=R.length?17:6;
+let t0=performance.now(),last=t0,cost=0,made=0;const put=(e,s)=>{if(e.textContent!=s)e.textContent=s},dec=v=>v.toFixed(1).replace('.',',');
+function frame(now){requestAnimationFrame(frame);if(!W||Math.abs(c.parentElement.clientWidth-W)>1)setup();if(!W)return;
+ if(!ready){if(!made){ground();caustic();made=1}const st=performance.now();while(row<h&&performance.now()-st<40)bake(row++);cx2.putImageData(img,0,0);g.setTransform(dpr,0,0,dpr,0,0);g.drawImage(cv,0,0,W,H);put(count,'1 litro de água');if(row<h)return;ready=true;t0=performance.now();last=0}
+ if(now-last<Math.max(30,cost*1.6))return;const dt=Math.min(.1,(now-last)/1000);last=now;const st=performance.now();
+ const u=calm?1:Math.max(0,Math.min(1,((now-t0)/1000-1.2)/DUR)),ml=u>=1?D.end:1000*Math.pow(D.end/1000,u),rw=draw(ml,now/1000,dt);cost=performance.now()-st;
+ put(count,ml>=999.5?'1 litro de água':`${ml<100?dec(ml):Math.round(ml)} ml de água`);
+ put(sub,R.length?(R[rw][1]?`${dec(R[rw][1])} g em cristais, na última medida`:'nenhum cristal de sal comum'):u>=1?'a mesma quantidade de sal':'o sal não sai da poça')}
+document.getElementById('again').onclick=()=>{t0=performance.now()};requestAnimationFrame(frame);
+</script>
