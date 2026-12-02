@@ -1,3 +1,4 @@
+# Bibliotecas usadas pelo site
 streamlit==1.67.0
 numpy==2.5.5
 scipy==1.18.1
